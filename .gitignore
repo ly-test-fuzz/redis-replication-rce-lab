@@ -1,11 +1,11 @@
-# OMC / 过程产物
+# OMC state
 .omc/
 progress.txt
 
 # Python
 __pycache__/
 *.pyc
+*.pyo
 
-# 编译产物（保留 exp.c 源码，仓库不跟踪 .so，使用者自行 make）
-modules/exp.so
-modules/*.o
+# OS
+.DS_Store

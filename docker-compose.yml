@@ -1,38 +1,21 @@
-# Redis 主从复制测试环境 + 主从复制攻击目标
-# - redis-master : 主节点，同时作为攻击目标 (映射到宿主机 6380)
-# - redis-slave  : 从节点，演示正常主从复制 (映射到宿主机 6381)
+# CVE-2022-0543 复现环境
+# Debian 打包 Redis — Lua 沙箱逃逸 RCE
 #
-# 攻击测试时，攻击者(rogue server + exploit)运行在宿主机，
-# redis-master 经 docker 网关(如 172.19.0.1)反向连接宿主机的 rogue server。
+# 漏洞仅存在于 Debian/Ubuntu 打包的 redis-server（使用系统 liblua5.1 共享库）
+# 官方 redis Docker 镜像（静态链接 Lua）不受影响
 
 services:
-  redis-master:
-    image: redis:5.0.14
-    container_name: redis-master
-    hostname: redis-master
-    # protected-mode no + 无密码 + 默认启用 MODULE 命令(5.0) => 可被主从复制攻击
-    command: ["redis-server", "--protected-mode", "no", "--appendonly", "no"]
+  redis-vuln:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: redis-cve-2022-0543
+    hostname: redis-vuln
     ports:
-      - "6380:6379"
+      - "6379:6379"
     networks:
-      redisnet:
-        aliases:
-          - redis-master
-
-  redis-slave:
-    image: redis:5.0.14
-    container_name: redis-slave
-    hostname: redis-slave
-    command: ["redis-server", "--protected-mode", "no", "--slaveof", "redis-master", "6379"]
-    depends_on:
-      - redis-master
-    ports:
-      - "6381:6379"
-    networks:
-      redisnet:
-        aliases:
-          - redis-slave
+      - vulnnet
 
 networks:
-  redisnet:
+  vulnnet:
     driver: bridge

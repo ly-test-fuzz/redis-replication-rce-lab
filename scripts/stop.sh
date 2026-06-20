@@ -1,6 +1,5 @@
-#!/usr/bin/env bash
-# 停止并移除容器
-set -euo pipefail
+#!/bin/bash
+# 停止 CVE-2022-0543 复现环境
 cd "$(dirname "$0")/.."
 docker compose down
-echo "[+] 已停止"
+echo "[+] 环境已停止"

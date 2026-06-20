@@ -1,13 +1,24 @@
-#!/usr/bin/env bash
-# 验证主从复制状态
-set -euo pipefail
-echo "[master] $(docker exec redis-master redis-cli INFO replication 2>/dev/null | tr -d '\r' | grep -E '^(role|connected_slaves|slave0):' | tr '\n' ' ')"
-echo "[slave ] $(docker exec redis-slave  redis-cli INFO replication 2>/dev/null | tr -d '\r' | grep -E '^(role|master_link_status|master_host):' | tr '\n' ' ')"
-M_ROLE=$(docker exec redis-master redis-cli INFO replication 2>/dev/null | tr -d '\r' | grep '^role:' | cut -d: -f2)
-S_STATUS=$(docker exec redis-slave  redis-cli INFO replication 2>/dev/null | tr -d '\r' | grep '^master_link_status:' | cut -d: -f2)
-if [ "$M_ROLE" = "master" ] && [ "$S_STATUS" = "up" ]; then
-  echo "[OK] 主从复制正常"
+#!/bin/bash
+# 验证 CVE-2022-0543 环境是否存在漏洞
+set -e
+cd "$(dirname "$0")/.."
+
+echo "[*] 检查 Redis 版本与打包信息..."
+docker exec redis-cve-2022-0543 redis-cli INFO server | grep -E "redis_version|os:" | tr -d '\r'
+
+echo
+echo "[*] 检查 liblua5.1 链接..."
+docker exec redis-cve-2022-0543 ldd /usr/bin/redis-server | grep lua || echo "[-] 未找到 lua 动态链接"
+
+echo
+echo "[*] 检查 Lua package 变量可访问性..."
+RESULT=$(docker exec redis-cve-2022-0543 redis-cli EVAL 'if package then return "VULNERABLE" else return "SAFE" end' 0)
+echo "    结果: $RESULT"
+
+if echo "$RESULT" | grep -q "VULNERABLE"; then
+    echo
+    echo "[+] 环境存在 CVE-2022-0543 漏洞！"
 else
-  echo "[FAIL] 主从复制异常 (master=$M_ROLE slave_link=$S_STATUS)" >&2
-  exit 1
+    echo
+    echo "[-] 环境不受影响"
 fi
